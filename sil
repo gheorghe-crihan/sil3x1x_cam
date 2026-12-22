@@ -1,0 +1,78 @@
+#!/bin/sh
+
+guard_on()
+{
+    sudo mount -ur /
+    sudo mount -ur /usr
+}
+
+is_loaded()
+{
+    kldstat -n silcom > /dev/null 2>&1
+}
+
+guard_off()
+{
+    sudo mount -uw /
+    sudo mount -uw /usr
+}
+
+clean_compile()
+{
+    if [ -r sil3x1x_cam.c ]; then
+        make clean
+        make
+    fi
+}
+
+unload()
+{
+    if is_loaded; then
+        sudo kldunload silcam
+    fi
+}
+
+rescan()
+{
+    if ! is_loaded; then
+        if [ -r ./silcam.ko ]; then
+            sudo kldload ./silcam.ko
+        else
+            sudo kldload sil/silcam.ko
+        fi
+    fi
+
+    sudo camcontrol rescan all
+    sudo camcontrol devlist -v
+}
+
+case ${1} in
+c)
+    clean_compile
+    exit
+    ;;
+g)
+    guard_on
+    exit
+    ;;
+ng)
+    guard_off
+    exit
+    ;;
+r)
+    rescan
+    exit
+    ;;
+t)
+    guard_off
+    clean_compile || exit
+    guard_on
+    unload
+    rescan
+    exit
+    ;;
+*)
+    echo "${0} {compile|guard|no-guard|rescan|test}"
+    exit
+    ;;
+esac
